@@ -1,9 +1,10 @@
 ---
-title: Azure Cloud Services Host Endpoint Configuration
+title: Configuration
 summary: Configuring the endpoint when hosting in Azure Cloud Services
 tags:
 - Azure
 - Cloud
+- Configuration
 ---
 
 ## Enabling the Transport
@@ -31,6 +32,64 @@ NOTE: In Version 4, when hosting in the Azure role entrypoint provided by `NServ
 For a detailed description of the cloud service configuration in Azure, see [What is the Cloud Service model and how do I package it?](https://azure.microsoft.com/en-us/documentation/articles/cloud-services-model-and-package/).
 
 To configure NServiceBus to connect to a specific Azure storage account (for Azure Queues) or a Azure Service Bus namespace, one must set the [appropriate connection string for each option](http://www.connectionstrings.com/windows-azure/).
+
+## Configuration override convention
+
+Because Azure cloud services has it's own configuration model, but NServiceBus is typically used with it's configuration in app.config, a convention based override model is used. Where most of the configuration is in app.config, but any setting can be added 'by convention' to the service configuration file to override the original value in app.config. This makes it easy to develop locally (without the service runtime), but still make use of this feature in production.
+
+NServiceBus makes extensive use of the .NET configuration section model, which allows it to apply default settings if specified anything in `app.config`. If nothing is specified then the following will apply:
+
+```
+public class AzureSubscriptionStorageConfig : ConfigurationSection
+{
+    [ConfigurationProperty("ConnectionString", IsRequired = false, DefaultValue = "UseDevelopmentStorage=true")]
+    public string ConnectionString
+    {
+        get
+        {
+            return this["ConnectionString"] as string;
+        }
+        set
+        {
+            this["ConnectionString"] = value;
+        }
+    }
+}
+```
+
+This setting can be overridden in the app.config file, by specifying this config section:
+
+```
+<configSections>
+	<section name="AzureSubscriptionStorageConfig" type="NServiceBus.Config.AzureSubscriptionStorageConfig, NServiceBus.Hosting.Azure" />
+</configSections>
+<AzureSubscriptionStorageConfig ConnectionString="YourConnectionstring" />
+```
+
+When hosting in a Azure cloud service this setting can be overridden in the service configuration (`.cscfg`) file.
+
+First define the setting in the service definition file (`.csdef`) and then specify the value for every cloud service deployment in the Cloud Services project.
+
+`.csdef`
+
+	<WorkerRole name="VideoStore.Sales">
+	   <ConfigurationSettings>
+	      <Setting name="AzureSubscriptionStorageConfig.ConnectionString"/>
+	   </ConfigurationSettings>
+	</WorkerRole>
+
+The name to be used for the property override is always structured like this: `TagName.PropertyName`. If tags were nested it's a repetition of the pattern `ParentTagName.ChildTagName.PropertyName`. It's currently impossible to override parent tags that would contain multiple of the same child tag, therefore it's impossible to override `MessageEndpointMappings` in this way.
+
+`.cscfg`
+
+	<Role name="VideoStore.Sales">
+	    <Instances count="2" />
+	    <ConfigurationSettings>
+	         <Setting name="AzureSubscriptionStorageConfig.ConnectionString" value="YourConnectionString"/>
+	    </ConfigurationSettings>
+	</Role>
+
+The override order used in this example applies, lowest priority is the default value, then the app.config value is applied, and than the service configuration value is applied.
 
 
 ### Azure Storage Queues
