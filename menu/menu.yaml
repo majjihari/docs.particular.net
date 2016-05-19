@@ -288,7 +288,6 @@
             - "nservicebus/hosting/cloud-services-host/faq"
             - "nservicebus/hosting/cloud-services-host/configuration"
             - "nservicebus/hosting/cloud-services-host/shared-hosting"
-            - "nservicebus/hosting/cloud-services-host/hosting-options"
     -
       Title: "Testing"
       Url: "nservicebus/testing"
