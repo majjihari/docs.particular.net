@@ -90,3 +90,5 @@ src/scaffolding.config
 # JetBrains Rider
 .idea/
 *.sln.iml
+config.bat
+node_modules
