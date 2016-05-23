@@ -9,7 +9,14 @@ class Usage
     {
         #region AzureServiceBusTransportWithAzure
 
-        endpointConfiguration.UseTransport<AzureServiceBusTransport>();
+        endpointConfiguration.UseTransport<AzureServiceBusTransport>()
+                             .ConnectionString("Endpoint=sb://{namespace}.servicebus.windows.net/;SharedAccessKeyName={keyname};SharedAccessKey={keyvalue}");
+
+        #endregion
+
+        #region AzureConfigurationSource
+
+        endpointConfiguration.AzureConfigurationSource();
 
         #endregion
     }
@@ -20,7 +27,8 @@ class Usage
     {
         public void Customize(EndpointConfiguration endpointConfiguration)
         {
-            endpointConfiguration.UseTransport<AzureServiceBusTransport>();
+            endpointConfiguration.UseTransport<AzureServiceBusTransport>()
+                                 .ConnectionString("Endpoint=sb://{namespace}.servicebus.windows.net/;SharedAccessKeyName={keyname};SharedAccessKey={keyvalue}");
         }
     }
 

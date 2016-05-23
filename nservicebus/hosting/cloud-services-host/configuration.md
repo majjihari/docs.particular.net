@@ -7,167 +7,72 @@ tags:
 - Configuration
 ---
 
-## Enabling the Transport
+## Configuring for Cloud Services hosting
 
-When using one of the NServiceBus provided hosting processes, the `UseTransport<T>` should be called on the endpoint configuration. For example using Azure Service Bus Transport
+Cloud Services is a hosting model provided by the Azure cloud, which is specifically designed for hosting large applications. For a detailed description of the cloud service configuration in Azure, see [What is the Cloud Service model and how do I package it?](https://azure.microsoft.com/en-us/documentation/articles/cloud-services-model-and-package/).
+
+When configuring NServiceBus for hosting in Cloud Services, it needs to connect to a specific Azure storage account (for Azure Queues) or a Azure Service Bus namespace. For more information on the connection string formats, refer to [the windows azure connection string formats](http://www.connectionstrings.com/windows-azure/).
+
+## Configuring an endpoint
+
+When using the Azure Cloud Services hosting entrypoint to host an endpoint, it should be configured using and implementation of `IConfigureThisEndpoint`.
+
+### Enabling the Transport
+
+To enable a transport of choice, the `UseTransport<T>` should be called on the endpoint configuration and a connection string must be provided.
+
+For example using Azure Service Bus Transport
 
 snippet:AzureServiceBusTransportWithAzureHost
 
-
-Example using azure storage queues transport:
+Or using the Azure Storage Queues Transport:
 
 snippet:AzureStorageQueueTransportWithAzureHost
 
+### Enabling the Persistence
 
-## Enabling the Persistence
-
-The Azure Storage Persistence can be enabled by specifying the `UsePersistence<AzureStoragePersistence>` on the endpoint config.
+The Azure Storage Persistence can be enabled by specifying the `UsePersistence<AzureStoragePersistence>` on the endpoint config as well.
 
 snippet:PersistenceWithAzureHost
 
 NOTE: In Version 4, when hosting in the Azure role entrypoint provided by `NServiceBus.Hosting.Azure`, these persistence strategies will be enabled by default.
 
-## Configuring for cloud service hosting
-
-For a detailed description of the cloud service configuration in Azure, see [What is the Cloud Service model and how do I package it?](https://azure.microsoft.com/en-us/documentation/articles/cloud-services-model-and-package/).
-
-To configure NServiceBus to connect to a specific Azure storage account (for Azure Queues) or a Azure Service Bus namespace, one must set the [appropriate connection string for each option](http://www.connectionstrings.com/windows-azure/).
-
 ## Configuration override convention
 
-Because Azure cloud services has it's own configuration model, but NServiceBus is typically used with it's configuration in app.config, a convention based override model is used. Where most of the configuration is in app.config, but any setting can be added 'by convention' to the service configuration file to override the original value in app.config. This makes it easy to develop locally (without the service runtime), but still make use of this feature in production.
+Because Azure cloud services has it's own configuration model, but NServiceBus is typically used with it's configuration in app.config, a convention based configuration source is provided. Where most of the configuration is in app.config, but any setting can be added 'by convention' to the service configuration file to override the original value in app.config. This makes it easy to develop locally (without the service runtime), but still make use of this feature in production.
 
-NServiceBus makes extensive use of the .NET configuration section model, which allows it to apply default settings if specified anything in `app.config`. If nothing is specified then the following will apply:
+NOTE: As most implementations for NServiceBus (like transports and persisters) are moving towards a code only configuration model, this feature will lose most of it's value over time.
 
-```
-public class AzureSubscriptionStorageConfig : ConfigurationSection
-{
-    [ConfigurationProperty("ConnectionString", IsRequired = false, DefaultValue = "UseDevelopmentStorage=true")]
-    public string ConnectionString
-    {
-        get
-        {
-            return this["ConnectionString"] as string;
-        }
-        set
-        {
-            this["ConnectionString"] = value;
-        }
-    }
-}
-```
+The configuration source can be turned on like this:
 
-This setting can be overridden in the app.config file, by specifying this config section:
+snippet:AzureConfigurationSource
 
-```
-<configSections>
-	<section name="AzureSubscriptionStorageConfig" type="NServiceBus.Config.AzureSubscriptionStorageConfig, NServiceBus.Hosting.Azure" />
-</configSections>
-<AzureSubscriptionStorageConfig ConnectionString="YourConnectionstring" />
-```
+This convention based override model works for all configuration sections used by NServicebus, but for the sake of example, let's use the `AzureServiceBusQueueConfig` section which is available in Azure Service Bus transport version 6 and below:
+
+Snippet:AzureServiceBusQueueConfigSection
+
+This setting can then be set in the app.config file, by specifying this config section:
+
+Snippet:AzureServiceBusQueueConfig
 
 When hosting in a Azure cloud service this setting can be overridden in the service configuration (`.cscfg`) file.
 
-First define the setting in the service definition file (`.csdef`) and then specify the value for every cloud service deployment in the Cloud Services project.
+First define the setting in the service definition file (`.csdef`).
 
-`.csdef`
+Snippet:AzureServiceBusQueueConfigCsDef
 
-	<WorkerRole name="VideoStore.Sales">
-	   <ConfigurationSettings>
-	      <Setting name="AzureSubscriptionStorageConfig.ConnectionString"/>
-	   </ConfigurationSettings>
-	</WorkerRole>
+Then specify the value for every cloud service deployment in the Cloud Services project.
+
+Snippet:AzureServiceBusQueueConfigCsCfg
 
 The name to be used for the property override is always structured like this: `TagName.PropertyName`. If tags were nested it's a repetition of the pattern `ParentTagName.ChildTagName.PropertyName`. It's currently impossible to override parent tags that would contain multiple of the same child tag, therefore it's impossible to override `MessageEndpointMappings` in this way.
 
-`.cscfg`
+The override order used in this example applies, lowest priority is the default value set on the config section, then the app.config value is applied, and then the service configuration value is applied.
 
-	<Role name="VideoStore.Sales">
-	    <Instances count="2" />
-	    <ConfigurationSettings>
-	         <Setting name="AzureSubscriptionStorageConfig.ConnectionString" value="YourConnectionString"/>
-	    </ConfigurationSettings>
-	</Role>
+### Applying configuration changes
 
-The override order used in this example applies, lowest priority is the default value, then the app.config value is applied, and than the service configuration value is applied.
+Azure Cloud Services allows to change the configuration settings from within the Azure Portal. But, any changes made to them will not be applied automatically into the NServiceBus configuration system, because the original values have often been copied into settings fields or private member fields of downstream components.
 
+If configuration changes should result in a reconfiguration of the endpoint, consider instructing the `RoleEnvironment` to restart the role instances by subscribing to the [RoleEnvironment.Changing event](https://msdn.microsoft.com/en-us/library/microsoft.windowsazure.serviceruntime.roleenvironment.changing.aspx) and setting `e.Cancel = true;`
 
-### Azure Storage Queues
-
-In the Azure Service Configuration file (ServiceConfiguration.cscfg), add the following sections:
-
-```
-<?xml version="1.0" encoding="utf-8"?>
-<ServiceConfiguration serviceName="AzureService"
-xmlns="http://schemas.microsoft.com/ServiceHosting/2008/10/ServiceConfiguration"
-schemaVersion="2013-03.2.0">
-  <Role name="{role name}">
-    <Instances count="1" />
-    <ConfigurationSettings>
-      <Setting name="AzureQueueConfig.ConnectionString"
-      value="DefaultEndpointsProtocol=https;AccountName={the account name here};
-      AccountKey={the account key here}" />
-      <Setting name="AzureQueueConfig.QueueName" value="{the queue name here}" />
-...
-    </ConfigurationSettings>
-  </Role>
-</ServiceConfiguration>
-```
-
-The "AzureQueueConfig.ConnectionString" for Azure Queues follows this format:
-
-    DefaultEndpointsProtocol=https;AccountName=myAccount;AccountKey=myKey;QueueEndpoint=customEndpoint;
-
-Alternatively, use the Azure development environment emulator by using this connection string:
-
-    UseDevelopmentStorage=True;
-
-In the NServiceBus solution, specify the Endpoint Configuration to use AzureStorageQueue transport:
-
-```
-public class EndpointConfig : IConfigureThisEndpoint, AsA_Worker
-{
-    public void Customize(BusConfiguration builder)
-    {
-        builder.UseTransport<AzureStorageQueueTransport>();
-    }
-}
-```
-
-### Azure Service Bus
-
-In the Azure Service Configuration file
-(ServiceConfiguration.cscfg), add the following sections:
-
-```
-<?xml version="1.0" encoding="utf-8"?>
-<ServiceConfiguration serviceName="AzureService"
-xmlns="http://schemas.microsoft.com/ServiceHosting/2008/10/ServiceConfiguration"
-schemaVersion="2013-03.2.0">
-  <Role name="{role name}">
-    <Instances count="1" />
-    <ConfigurationSettings>
-      <Setting name="AzureServiceBusQueueConfig.ConnectionString"
-      value="Endpoint=sb://{namespace here}.servicebus.windows.net/;
-      SharedAccessKeyName=RootManageSharedAccessKey;
-      SharedAccessKey={shared access key here}" />
-...
-    </ConfigurationSettings>
-  </Role>
-</ServiceConfiguration>
-```
-
-
-The "AzureServiceBusQueueConfig.ConnectionString" for Azure Service Bus namespace connection string can be retrieved from the Azure portal using an authorized account.
-
-In the NServiceBus solution, specify the endpoint configuration to use AzureServiceBus transport:
-
-```
-public class EndpointConfig : IConfigureThisEndpoint, AsA_Worker
-{
-    public void Customize(BusConfiguration builder)
-    {
-        builder.UseTransport<AzureServiceBusTransport>();
-    }
-}
-```
+If at least 2 role instances are running, then this will result in a configuration change without inflicting downtime on the overall system. Each instance may reboot individually in the process, but this is orchestrated across update and fault domains so that at any point in time an instance is operational.

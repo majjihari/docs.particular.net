@@ -1,4 +1,5 @@
-﻿using NServiceBus;
+﻿using System.Configuration;
+using NServiceBus;
 
 class Usage
 {
@@ -6,7 +7,14 @@ class Usage
     {
         #region AzureServiceBusTransportWithAzure
 
-        busConfiguration.UseTransport<AzureServiceBusTransport>();
+        busConfiguration.UseTransport<AzureServiceBusTransport>()
+                        .ConnectionString("Endpoint=sb://{namespace}.servicebus.windows.net/;SharedAccessKeyName={keyname};SharedAccessKey={keyvalue}");
+
+        #endregion
+
+        #region AzureConfigurationSource
+
+        busConfiguration.AzureConfigurationSource();
 
         #endregion
     }
@@ -17,7 +25,28 @@ class Usage
     {
         public void Customize(BusConfiguration busConfiguration)
         {
-            busConfiguration.UseTransport<AzureServiceBusTransport>();
+            busConfiguration.UseTransport<AzureServiceBusTransport>()
+                            .ConnectionString("Endpoint=sb://{namespace}.servicebus.windows.net/;SharedAccessKeyName={keyname};SharedAccessKey={keyvalue}");
+        }
+    }
+
+    #endregion
+
+    #region AzureServiceBusQueueConfigSection
+
+    public class AzureServiceBusQueueConfig : ConfigurationSection
+    {
+        [ConfigurationProperty("ConnectionString", IsRequired = true)]
+        public string ConnectionString
+        {
+            get
+            {
+                return this["ConnectionString"] as string;
+            }
+            set
+            {
+                this["ConnectionString"] = value;
+            }
         }
     }
 
