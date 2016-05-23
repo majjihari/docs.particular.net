@@ -90,6 +90,12 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="ConnectionString.config.xml" />
+    <Content Include="cscfg.xml">
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="csdef.xml">
+      <SubType>Designer</SubType>
+    </Content>
     <Content Include="QueueConfig.config.xml">
       <SubType>Designer</SubType>
     </Content>
